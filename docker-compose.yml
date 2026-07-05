@@ -1,0 +1,66 @@
+version: "3.9"
+# NOTE: Optional for local dev. If you don't have Docker, run Postgres/Redis manually.
+
+networks:
+  finsight-network:
+    name: finsight-network
+
+volumes:
+  finsight-postgres-data:
+  finsight-redis-data:
+  finsight-pgadmin-data:
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: finsight-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: finsight
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - finsight-postgres-data:/var/lib/postgresql/data
+    networks:
+      - finsight-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d finsight"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: finsight-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - finsight-redis-data:/data
+    networks:
+      - finsight-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: finsight-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@finsight.app
+      PGADMIN_DEFAULT_PASSWORD: admin123
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "5050:80"
+    volumes:
+      - finsight-pgadmin-data:/var/lib/pgadmin
+    networks:
+      - finsight-network
+    depends_on:
+      postgres:
+        condition: service_healthy
